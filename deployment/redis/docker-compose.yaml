@@ -1,6 +1,8 @@
 volumes:
   ite-redis-vol:
     driver: local
+  ite-redisinsight-vol:
+    driver: local
 
 networks:
   ite-net:
@@ -16,5 +18,18 @@ services:
     command: redis-server --appendonly yes
     volumes:
       - ite-redis-vol:/data
+    networks:
+      - ite-net
+
+  ite-redisinsight:
+    container_name: ite-redisinsight
+    image: redis/redisinsight:latest
+    restart: unless-stopped
+    ports:
+      - "5540:5540"
+    depends_on:
+      - ite-redis
+    volumes:
+      - ite-redisinsight-vol:/data
     networks:
       - ite-net

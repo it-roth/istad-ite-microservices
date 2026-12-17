@@ -50,7 +50,8 @@ export default function LinkedAccountsPage() {
     meApi
       .identities()
       .then((data) => {
-        setIdentities(Array.isArray(data) ? data : [])
+        const list = Array.isArray(data) ? data : []
+        setIdentities(list)
       })
       .catch((err) => {
         setError(err.message)

@@ -76,7 +76,7 @@ export default function DeactivatePage() {
         err.message ||
         (lang === 'km'
           ? 'ការបិទដំណើរការគណនីបានបរាជ័យ សូមព្យាយាមម្តងទៀត។'
-          : 'Failed to deactivate account. Please try again.')
+          : 'Failed to Disable Account. Please try again.')
       )
       setLoading(false)
     }
@@ -354,7 +354,7 @@ export default function DeactivatePage() {
                             </>
                           ) : (
                             <>
-                              This action will immediately deactivate account <strong>{user?.email || user?.username}</strong>. You will be logged out and returned to the sign-in page.
+                              This action will immediately Disable Account <strong>{user?.email || user?.username}</strong>. You will be logged out and returned to the sign-in page.
                             </>
                           )}
                         </AlertDialogDescription>

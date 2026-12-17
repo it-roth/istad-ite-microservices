@@ -1,15 +1,25 @@
 volumes:
   ite-pg-vol:
     driver: local
+
 networks:
   ite-net:
     external: true
+
 services:
   ite-postgres:
     container_name: ite-postgres
     image: postgres:18.4
     ports:
       - "9543:5432"
+    command:
+      - postgres
+      - -c
+      - wal_level=logical
+      - -c
+      - max_wal_senders=10
+      - -c
+      - max_replication_slots=10
     environment:
       POSTGRES_PASSWORD: roth123
       POSTGRES_USER: iteuser

@@ -332,25 +332,6 @@
                         </button>
                     </form>
                 </div>
-
-                <!-- Actions: Backup code & Switch account -->
-                <div class="mt-6 flex flex-col items-center gap-3 text-xs">
-                    <button
-                        type="button"
-                        id="backup-toggle-btn"
-                        class="inline-flex items-center gap-1.5 text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 transition font-medium cursor-pointer"
-                    >
-                        <span>🔑</span>
-                        <span id="backup-btn-text">${msg.get("twofactor.useBackupCode")}</span>
-                    </button>
-
-                    <a
-                        href="/login"
-                        class="text-slate-500 hover:text-blue-600 dark:text-slate-400 dark:hover:text-blue-400 transition inline-flex items-center gap-1 font-medium"
-                    >
-                        <span>${msg.get("twofactor.signInDifferentAccount")}</span>
-                    </a>
-                </div>
             </div>
 
             <!-- Bottom Spacer/Footer for alignment -->
@@ -373,21 +354,25 @@
             function applyTheme(theme) {
                 if (theme === 'dark') {
                     html.classList.add('dark');
-                    sunIcon.classList.remove('hidden');
-                    moonIcon.classList.add('hidden');
+                    if (sunIcon) sunIcon.classList.remove('hidden');
+                    if (moonIcon) moonIcon.classList.add('hidden');
                 } else {
                     html.classList.remove('dark');
-                    sunIcon.classList.add('hidden');
-                    moonIcon.classList.remove('hidden');
+                    if (sunIcon) sunIcon.classList.add('hidden');
+                    if (moonIcon) moonIcon.classList.remove('hidden');
                 }
             }
 
-            const storedTheme = localStorage.getItem('theme');
-            if (storedTheme) {
-                applyTheme(storedTheme);
-            } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
-                applyTheme('light');
-            } else {
+            try {
+                const storedTheme = localStorage.getItem('theme');
+                if (storedTheme) {
+                    applyTheme(storedTheme);
+                } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
+                    applyTheme('light');
+                } else {
+                    applyTheme('dark');
+                }
+            } catch (e) {
                 applyTheme('dark');
             }
 
@@ -395,87 +380,15 @@
                 themeToggleBtn.addEventListener('click', function() {
                     const isDark = html.classList.contains('dark');
                     const nextTheme = isDark ? 'light' : 'dark';
-                    localStorage.setItem('theme', nextTheme);
+                    try {
+                        localStorage.setItem('theme', nextTheme);
+                        document.cookie = 'theme=' + nextTheme + ';path=/;max-age=31536000;SameSite=Lax';
+                    } catch (e) {}
                     applyTheme(nextTheme);
                 });
             }
 
-            // Backup code toggle
-            let isBackupMode = false;
-            const backupBtn = document.getElementById('backup-toggle-btn');
-            const backupText = document.getElementById('backup-btn-text');
-            const codeInput = document.getElementById('twofactor-code');
-            const codeLabel = document.getElementById('twofactor-label');
-            const subTitle = document.getElementById('twofactor-subtitle');
-
-            const isKhmer = "${currentLang}" === "km";
-            const totpPrompt = isKhmer ? "បញ្ចូលលេខកូដ ៦ ខ្ទង់ដែលបានផ្ញើទៅកាន់អ៊ីមែលរបស់អ្នក" : "Enter the 6-digit verification code sent to your email";
-            const backupPrompt = isKhmer ? "បញ្ចូលលេខកូដសង្គ្រោះបន្ទាន់របស់អ្នក (ឧ. backup-xxxx)" : "Enter one of your emergency recovery backup codes (e.g. backup-xxxx)";
-            const totpBtnLabel = "${msg.get("twofactor.useTotpCode")}";
-            const backupBtnLabel = "${msg.get("twofactor.useBackupCode")}";
-
-            if (backupBtn && codeInput) {
-                backupBtn.addEventListener('click', function() {
-                    isBackupMode = !isBackupMode;
-                    if (isBackupMode) {
-                        backupText.textContent = totpBtnLabel;
-                        subTitle.textContent = backupPrompt;
-                        codeInput.setAttribute('maxlength', '16');
-                        codeInput.setAttribute('placeholder', 'backup-xxxx');
-                        codeInput.classList.remove('tracking-[0.4em]');
-                        codeInput.classList.add('tracking-normal');
-                        codeInput.value = '';
-                    } else {
-                        backupText.textContent = backupBtnLabel;
-                        subTitle.textContent = totpPrompt;
-                        codeInput.setAttribute('maxlength', '6');
-                        codeInput.setAttribute('placeholder', '1 2 3 4 5 6');
-                        codeInput.classList.remove('tracking-normal');
-                        codeInput.classList.add('tracking-[0.4em]');
-                        codeInput.value = '';
-                    }
-                    codeInput.focus();
-                });
-            }
-
-            // Dark / Light Theme Toggle & Lang Sync
-            const themeBtn = document.getElementById('theme-toggle');
-            const sunIcon = document.getElementById('theme-icon-sun');
-            const moonIcon = document.getElementById('theme-icon-moon');
-
-            function updateThemeIcons(isDark) {
-                if (!sunIcon || !moonIcon) return;
-                if (isDark) {
-                    sunIcon.classList.remove('hidden');
-                    moonIcon.classList.add('hidden');
-                } else {
-                    sunIcon.classList.add('hidden');
-                    moonIcon.classList.remove('hidden');
-                }
-            }
-
-            try {
-                const savedTheme = localStorage.getItem('theme');
-                if (savedTheme === 'light') {
-                    document.documentElement.classList.remove('dark');
-                } else if (savedTheme === 'dark') {
-                    document.documentElement.classList.add('dark');
-                }
-            } catch(e) {}
-            updateThemeIcons(document.documentElement.classList.contains('dark'));
-
-            if (themeBtn) {
-                themeBtn.addEventListener('click', () => {
-                    const isDark = document.documentElement.classList.toggle('dark');
-                    updateThemeIcons(isDark);
-                    try {
-                        const t = isDark ? 'dark' : 'light';
-                        localStorage.setItem('theme', t);
-                        document.cookie = 'theme=' + t + ';path=/;max-age=31536000;SameSite=Lax';
-                    } catch(e) {}
-                });
-            }
-
+            // Language link cookie sync
             document.querySelectorAll('a[href*="lang="]').forEach(link => {
                 link.addEventListener('click', () => {
                     try {

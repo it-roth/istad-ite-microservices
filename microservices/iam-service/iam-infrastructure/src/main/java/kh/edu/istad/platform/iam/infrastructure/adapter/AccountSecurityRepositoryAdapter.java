@@ -250,5 +250,24 @@ public class AccountSecurityRepositoryAdapter implements AccountSecurityReposito
         jdbc.update("UPDATE users SET last_login_at = CURRENT_TIMESTAMP WHERE uuid = ?", userId);
     }
 
+    @Override
+    @Transactional
+    public void updateTwoFactorEnabled(UUID userId, boolean enabled) {
+        try {
+            jdbc.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS two_factor_enabled BOOLEAN NOT NULL DEFAULT FALSE");
+        } catch (Exception ignored) {}
+        jdbc.update("UPDATE users SET two_factor_enabled = ?, updated_at = CURRENT_TIMESTAMP WHERE uuid = ?", enabled, userId);
+    }
+
+    @Override
+    public boolean isTwoFactorEnabled(UUID userId) {
+        try {
+            Boolean val = jdbc.queryForObject("SELECT two_factor_enabled FROM users WHERE uuid = ?", Boolean.class, userId);
+            return Boolean.TRUE.equals(val);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     private int safeLimit(int limit) { return Math.max(1, Math.min(limit, 200)); }
 }

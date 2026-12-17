@@ -577,7 +577,7 @@ export default function AdminUsersPage() {
                                 onClick={() => handleToggleEnable(user)}
                                 className="cursor-pointer gap-2"
                               >
-                                {isEnabled ? 'Deactivate account' : 'Activate account'}
+                                {isEnabled ? 'Disable Account' : 'Activate account'}
                               </DropdownMenuItem>
                               <DropdownMenuSeparator />
                               <DropdownMenuItem

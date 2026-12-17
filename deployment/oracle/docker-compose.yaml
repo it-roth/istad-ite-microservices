@@ -1,0 +1,16 @@
+services:
+  oracle:
+    image: gvenzl/oracle-free:23-slim
+    container_name: oracle
+    ports:
+      - "1521:1521"
+    environment:
+      ORACLE_PASSWORD: oracle123
+      APP_USER: cdc_user
+      APP_USER_PASSWORD: cdc_password
+    networks:
+      - ite-net
+
+networks:
+  ite-net:
+    external: true

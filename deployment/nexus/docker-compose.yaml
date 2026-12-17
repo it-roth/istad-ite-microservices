@@ -1,0 +1,18 @@
+services:
+  nexus:
+    image: sonatype/nexus3:latest
+    container_name: nexus
+    restart: unless-stopped
+    ports:
+      - "18081:8081"
+    volumes:
+      - nexus-data:/nexus-data
+    networks:
+      - ite-net
+    environment:
+        - INSTALL4J_ADD_VM_PARAMS=-Xms1200m -Xmx1200m -XX:MaxDirectMemorySize=2g
+
+volumes:
+  nexus-data:
+networks:
+  ite-net:

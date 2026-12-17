@@ -72,10 +72,8 @@ public class SmtpEmailSenderAdapter implements EmailSenderPort {
 
     @Override
     public void sendVerificationOtp(String toEmail, String code, String purpose) {
-        String subject = "Your ISTAD Security Code: " + code;
-        String formattedCode = (code != null && code.length() == 6)
-                ? code.substring(0, 3) + " " + code.substring(3)
-                : code;
+        String cleanCode = (code != null) ? code.trim() : "";
+        String subject = "Your ISTAD Security Code: " + cleanCode;
 
         String html = """
                 <!DOCTYPE html>
@@ -94,7 +92,7 @@ public class SmtpEmailSenderAdapter implements EmailSenderPort {
                     .title { font-size: 18px; font-weight: 600; color: #f8fafc; margin-top: 0; margin-bottom: 12px; }
                     .text { font-size: 14px; line-height: 1.6; color: #cbd5e1; margin-bottom: 24px; }
                     .code-box { background-color: #0a0e17; border: 1px solid #2563eb; border-radius: 12px; padding: 20px; text-align: center; margin: 28px 0; }
-                    .code { font-family: 'SF Mono', Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace; font-size: 32px; font-weight: 700; letter-spacing: 0.35em; color: #60a5fa; margin: 0; }
+                    .code { font-family: 'SF Mono', Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace; font-size: 32px; font-weight: 700; letter-spacing: normal; color: #60a5fa; margin: 0; user-select: all; -webkit-user-select: all; }
                     .code-hint { font-size: 12px; color: #64748b; margin-top: 8px; }
                     .warning { background-color: #18181b; border-left: 3px solid #f59e0b; padding: 12px 16px; border-radius: 0 8px 8px 0; margin-top: 24px; }
                     .warning p { margin: 0; font-size: 12px; color: #d4d4d8; line-height: 1.5; }
@@ -128,7 +126,7 @@ public class SmtpEmailSenderAdapter implements EmailSenderPort {
                   </div>
                 </body>
                 </html>
-                """.formatted(purpose != null ? purpose : "Security Verification", formattedCode);
+                """.formatted(purpose != null ? purpose : "Security Verification", cleanCode);
 
         sendEmail(toEmail, subject, html);
     }

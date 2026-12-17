@@ -43,4 +43,8 @@ public interface UserJpaRepository extends JpaRepository<UserJpaEntity, Long> {
             @Param("query") String query,
             @Param("enabled") Boolean enabled,
             Pageable pageable);
+    @org.springframework.data.jpa.repository.Modifying
+    @org.springframework.transaction.annotation.Transactional
+    @Query("UPDATE UserJpaEntity u SET u.twoFactorEnabled = :enabled, u.updatedAt = CURRENT_TIMESTAMP WHERE u.uuid = :uuid")
+    int updateTwoFactorEnabled(@Param("uuid") UUID uuid, @Param("enabled") Boolean enabled);
 }

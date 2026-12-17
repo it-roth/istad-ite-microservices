@@ -37,4 +37,5 @@ public interface UserRepository {
     Optional<Identity> findIdentityIncludingDeletedByProviderAndSubject(SocialProvider provider, String providerSubject);
     List<Identity> findIdentitiesByUserId(Long userId);
     Identity saveIdentity(Identity identity);
+    void updateTwoFactorEnabled(UUID uuid, boolean enabled);
 }

@@ -14,8 +14,8 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wght@9..40,100..1000&family=Kantumruy+Pro:ital,wght@0,100..700;1,100..700&family=Noto+Sans+Khmer:wght@100..900&family=JetBrains+Mono:wght@400;500&display=swap"
-    <link href="https://fonts.cdnfonts.com/css/google-sans" rel="stylesheet" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wght@9..40,100..1000&family=Kantumruy+Pro:ital,wght@0,100..700;1,100..700&family=Noto+Sans+Khmer:wght@100..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link href="https://fonts.cdnfonts.com/css/google-sans" rel="stylesheet">
     <script>
         tailwind.config = {
             darkMode: 'class',
@@ -359,9 +359,12 @@
                     </button>
                 </form>
 
-                <!-- Invitation / Registration Notice -->
-                <div class="mt-3 text-center text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
-                    <p>${msg.get("login.invitationNotice")}</p>
+                <!-- Don't have an account? Register link -->
+                <div class="mt-3 text-center text-xs text-slate-600 dark:text-slate-400">
+                    <span>${msg.get("login.dontHaveAccount")}</span>
+                    <a href="/register" class="ml-1 font-semibold text-blue-600 hover:text-blue-500 dark:text-blue-400 dark:hover:text-blue-300 hover:underline transition">
+                        ${msg.get("login.registerHere")}
+                    </a>
                 </div>
 
                 <!-- Social Sign In Divider -->

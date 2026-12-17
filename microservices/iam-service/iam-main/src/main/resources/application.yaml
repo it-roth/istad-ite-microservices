@@ -116,9 +116,9 @@ gg:
     template-location: microservices/iam-service/iam-web/src/main/jte
     development-mode: true
 
-logging:
-  level:
-    org.springframework.security: INFO
-    org.springframework.security.oauth2.client: TRACE
-    org.springframework.security.oauth2.client.web: TRACE
-    org.springframework.security.web.FilterChainProxy: DEBUG
+#logging:
+#  level:
+#    org.springframework.security: INFO
+#    org.springframework.security.oauth2.client: TRACE
+#    org.springframework.security.oauth2.client.web: TRACE
+#    org.springframework.security.web.FilterChainProxy: DEBUG
