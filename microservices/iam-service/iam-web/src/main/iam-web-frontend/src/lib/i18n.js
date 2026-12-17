@@ -178,7 +178,7 @@ export const translations = {
     'deactivate.subtitle': 'Permanently deactivate your account',
     'deactivate.warning': 'This action cannot be undone. All your data will be permanently removed.',
     'deactivate.confirm': 'I understand, deactivate my account',
-    'deactivate.btn': 'Deactivate account',
+    'deactivate.btn': 'Disable Account',
     // Admin
     'admin.overview': 'Admin Overview',
     'admin.totalUsers': 'Total Users',

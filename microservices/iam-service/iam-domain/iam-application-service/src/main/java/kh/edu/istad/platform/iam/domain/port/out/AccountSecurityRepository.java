@@ -22,4 +22,6 @@ public interface AccountSecurityRepository {
     void registerSession(UUID userId, String sessionId, String browser, String device,
                          String userAgent, String ipAddress);
     void touchLastLogin(UUID userId);
+    void updateTwoFactorEnabled(UUID userId, boolean enabled);
+    boolean isTwoFactorEnabled(UUID userId);
 }

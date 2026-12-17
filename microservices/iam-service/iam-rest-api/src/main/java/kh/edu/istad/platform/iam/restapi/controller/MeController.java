@@ -243,10 +243,16 @@ public class MeController {
     ) {
         boolean enabled = Boolean.TRUE.equals(body.get("enabled"));
         UUID userUuid = resolveCurrentUserUuid(authentication);
-        userRepository.findByUuid(userUuid).ifPresent(user -> {
-            user.setTwoFactorEnabled(enabled);
-            userRepository.save(user);
-        });
+        accountSecurityRepository.updateTwoFactorEnabled(userUuid, enabled);
+        try {
+            userRepository.updateTwoFactorEnabled(userUuid, enabled);
+        } catch (Exception ignored) {}
+        try {
+            userRepository.findByUuid(userUuid).ifPresent(user -> {
+                user.setTwoFactorEnabled(enabled);
+                userRepository.save(user);
+            });
+        } catch (Exception ignored) {}
         try {
             accountSecurityRepository.recordActivity(userUuid, "SECURITY",
                     enabled ? "Enabled 2-Step Verification" : "Disabled 2-Step Verification",

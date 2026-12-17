@@ -66,6 +66,12 @@ export default function UserDetailPage() {
   const [loginHistory, setLoginHistory] = useState([])
   const [historyPage, setHistoryPage] = useState(1)
   const [historyPageSize, setHistoryPageSize] = useState(5)
+
+  const paginatedHistory = useMemo(() => {
+    const start = (historyPage - 1) * historyPageSize
+    return (loginHistory || []).slice(start, start + historyPageSize)
+  }, [loginHistory, historyPage, historyPageSize])
+
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [actionMsg, setActionMsg] = useState('')
@@ -359,11 +365,6 @@ export default function UserDetailPage() {
     const name = p.name || `${p.resource}:${p.action}` || String(p)
     return name.toLowerCase().includes(permFilter.toLowerCase())
   })
-
-  const paginatedHistory = useMemo(() => {
-    const start = (historyPage - 1) * historyPageSize
-    return (loginHistory || []).slice(start, start + historyPageSize)
-  }, [loginHistory, historyPage, historyPageSize])
 
   return (
     <div className="min-h-full bg-background p-6 md:p-8">

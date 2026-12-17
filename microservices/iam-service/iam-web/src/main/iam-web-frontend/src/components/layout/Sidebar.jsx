@@ -22,7 +22,6 @@ import {
   LayoutGrid, User, Link2,
   ShieldCheck, Users, Fingerprint,
   Mail, ScrollText, ChevronsUpDown, LogOut,
-  Eye,
   AppWindow,
   Settings
 } from 'lucide-react'
@@ -106,7 +105,6 @@ function IstadLogo() {
 export default function Sidebar({ user, collapsed, onToggle }) {
   const { tr, lang } = useApp()
   const navigate = useNavigate()
-  const [previewAsUser, setPreviewAsUser] = useState(false)
 
   // Real Superadmin / Admin check
   const isSuperAdmin = user?.roles?.some(r =>
@@ -117,7 +115,7 @@ export default function Sidebar({ user, collapsed, onToggle }) {
     r?.name === 'ROLE_ADMIN' || r === 'ROLE_ADMIN'
   ) || user?.role?.includes('ADMIN') || user?.username === 'admin'
 
-  const showAdminSection = isAdmin && !previewAsUser
+  const showAdminSection = isAdmin
 
   const displayName = user?.givenName
     ? `${user.givenName} ${user.familyName || ''}`.trim()
@@ -261,16 +259,7 @@ export default function Sidebar({ user, collapsed, onToggle }) {
                 />
               </nav>
             </div>
-          ) : (
-            isAdmin && previewAsUser && !collapsed && (
-              <div className="mx-2 rounded-lg border border-dashed border-amber-300 bg-amber-50/50 p-2.5 text-[11px] text-amber-800 dark:border-amber-800 dark:bg-amber-950/20 dark:text-amber-300">
-                <p className="font-medium flex items-center gap-1">
-                  <Eye size={12} /> Viewing as Regular User
-                </p>
-                <p className="mt-0.5 text-[10px] text-muted-foreground">Admin panel hidden. Click profile below to toggle back.</p>
-              </div>
-            )
-          )}
+          ) : null}
         </div>
 
         {/* Footer Profile Dropdown */}
@@ -319,21 +308,6 @@ export default function Sidebar({ user, collapsed, onToggle }) {
                   <p className="text-[11px] text-muted-foreground truncate">{displayEmail}</p>
                 </div>
               </DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={() => navigate('/account/profile')} className="cursor-pointer text-xs">
-                <User className="mr-2 h-3.5 w-3.5" /> My Account Console
-              </DropdownMenuItem>
-              {isAdmin && (
-                <DropdownMenuItem onClick={() => navigate('/admin')} className="cursor-pointer text-xs">
-                  <ShieldCheck className="mr-2 h-3.5 w-3.5 text-blue-600" /> ISTAD IAM Admin Console
-                </DropdownMenuItem>
-              )}
-              {isAdmin && (
-                <DropdownMenuItem onClick={() => setPreviewAsUser(!previewAsUser)} className="cursor-pointer text-xs">
-                  <Eye className="mr-2 h-3.5 w-3.5" />
-                  {previewAsUser ? 'Exit User Preview' : 'Preview as Regular User'}
-                </DropdownMenuItem>
-              )}
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={handleSignOut} className="cursor-pointer text-xs text-rose-600 focus:text-rose-600">
                 <LogOut className="mr-2 h-3.5 w-3.5" /> {tr('common.signOut')}

@@ -1,7 +1,31 @@
 plugins {
     id 'java-common-conventions'
+    id 'java-publications'
 }
+
+group = "kh.edu.istad"
+version = "1.0.3"
+
 
 dependencies {
 
 }
+
+
+//publishing {
+//    repositories {
+//        maven {
+//            name = "GitHubPackages"
+//            url = uri("https://maven.pkg.github.com/it-roth/istad-ite-microservices")
+//            credentials {
+//                username = providers.gradleProperty("gpr.user").getOrNull() ?: System.getenv("USERNAME")
+//                password = providers.gradleProperty("gpr.key").getOrNull() ?: System.getenv("TOKEN")
+//            }
+//        }
+//    }
+//    publications {
+//        gpr(MavenPublication) {
+//            from(components.java)
+//        }
+//    }
+//}

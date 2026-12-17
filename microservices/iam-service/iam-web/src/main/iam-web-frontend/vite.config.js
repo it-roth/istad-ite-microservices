@@ -14,18 +14,18 @@ function copyToSpringBuildPlugin() {
       const srcDir = path.resolve(currentDir, '../resources/static')
       const targetDirs = [
         path.resolve(currentDir, '../../../build/resources/main/static'),
-        path.resolve(currentDir, '../../../../iam-main/build/resources/main/static')
+        path.resolve(currentDir, '../../../../iam-main/build/resources/main/static'),
+        path.resolve(currentDir, '../../../../iam-main/src/main/resources/static')
       ]
       for (const targetDir of targetDirs) {
         try {
-          if (fs.existsSync(targetDir)) {
-            const targetAssets = path.join(targetDir, 'assets')
-            if (fs.existsSync(targetAssets)) {
-              fs.rmSync(targetAssets, { recursive: true, force: true })
-            }
-            fs.cpSync(srcDir, targetDir, { recursive: true, force: true })
-            console.log(`[copy-to-spring-build] Synced assets to ${targetDir}`)
+          fs.mkdirSync(targetDir, { recursive: true })
+          const targetAssets = path.join(targetDir, 'assets')
+          if (fs.existsSync(targetAssets)) {
+            fs.rmSync(targetAssets, { recursive: true, force: true })
           }
+          fs.cpSync(srcDir, targetDir, { recursive: true, force: true })
+          console.log(`[copy-to-spring-build] Synced assets to ${targetDir}`)
         } catch (e) {
           console.error(`[copy-to-spring-build] Failed to sync to ${targetDir}:`, e)
         }

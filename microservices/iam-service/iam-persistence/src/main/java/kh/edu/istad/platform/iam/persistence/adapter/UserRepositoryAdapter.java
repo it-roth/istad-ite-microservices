@@ -235,4 +235,10 @@ public class UserRepositoryAdapter implements UserRepository {
         IdentityJpaEntity saved = identityRepo.save(entity);
         return identityMapper.toDomain(saved);
     }
+
+    @Override
+    @org.springframework.transaction.annotation.Transactional
+    public void updateTwoFactorEnabled(UUID uuid, boolean enabled) {
+        userJpaRepository.updateTwoFactorEnabled(uuid, enabled);
+    }
 }

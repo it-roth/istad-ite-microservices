@@ -397,6 +397,7 @@ export default function ProfilePage() {
       if (setUser) {
         setUser(u => ({ ...u, ...updated, pictureUrl: form.pictureUrl }))
       }
+      setProfileData(prev => ({ ...prev, ...updated, pictureUrl: form.pictureUrl }))
       setForm(f => ({ ...f, websiteUrl: normalizedWebsite, birthdate: resolvedBirthdate || '' }))
       setOriginalForm({ ...form, websiteUrl: normalizedWebsite, birthdate: resolvedBirthdate || '' })
       setStatus('success')
@@ -453,7 +454,6 @@ export default function ProfilePage() {
       if (setUser) {
         setUser(prev => ({ ...prev, emailVerified: true }))
       }
-      localStorage.setItem('email_verified_' + (currentUsername || 'user'), 'true')
       setStatus('success')
       setMsg(lang === 'km' ? 'អ៊ីមែលត្រូវបានផ្ទៀងផ្ទាត់ដោយជោគជ័យ' : 'Email verified successfully')
     } catch (err) {

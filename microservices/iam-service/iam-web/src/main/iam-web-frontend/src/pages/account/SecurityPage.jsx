@@ -124,7 +124,7 @@ export default function SecurityPage() {
   const [passwordSectionError, setPasswordSectionError] = useState(null)
   const [notification, setNotification] = useState(null)
   const [passwordLastChanged, setPasswordLastChanged] = useState(() => {
-    return localStorage.getItem('pwd_last_changed') || null
+    return ctxUser?.updatedAt || null
   })
 
   // Deactivation state
@@ -141,23 +141,33 @@ export default function SecurityPage() {
   const [showReset, setShowReset] = useState({ new: false, con: false })
   const [resetSent, setResetSent] = useState(false)
 
-  // Dynamic 2FA State with localStorage persistence
+  // Dynamic 2FA State - purely driven from API /me
   const [twoFaEnabled, setTwoFaEnabled] = useState(() => {
-    const saved = localStorage.getItem('two_fa_enabled')
-    return saved !== null ? saved === 'true' : false
+    return Boolean(ctxUser?.twoFactorEnabled)
   })
   const [twoFaDate, setTwoFaDate] = useState(() => {
-    return localStorage.getItem('two_fa_date') || null
+    return ctxUser?.updatedAt || ctxUser?.createdAt || null
   })
-  const [recoveryCodes, setRecoveryCodes] = useState(() => {
-    try {
-      const saved = localStorage.getItem('two_fa_recovery_codes')
-      if (saved) return JSON.parse(saved)
-    } catch { }
-    return []
-  })
+  const [recoveryCodes, setRecoveryCodes] = useState([])
   const [codesModalOpen, setCodesModalOpen] = useState(false)
   const [copiedCodes, setCopiedCodes] = useState(false)
+
+  // Clear any old legacy localStorage flags so they never cause stale flicker
+  useEffect(() => {
+    try {
+      localStorage.removeItem('two_fa_enabled')
+      localStorage.removeItem('two_fa_date')
+      localStorage.removeItem('two_fa_recovery_codes')
+      localStorage.removeItem('cached_identities')
+    } catch {}
+  }, [])
+
+  // Sync state if ctxUser changes in AppContext
+  useEffect(() => {
+    if (ctxUser && ctxUser.twoFactorEnabled !== undefined && ctxUser.twoFactorEnabled !== null) {
+      setTwoFaEnabled(Boolean(ctxUser.twoFactorEnabled))
+    }
+  }, [ctxUser])
 
   useEffect(() => {
     if (tabParam) {
@@ -182,15 +192,23 @@ export default function SecurityPage() {
         ])
         if (pRes.status === 'fulfilled' && pRes.value) {
           setProfile(pRes.value)
-          if (pRes.value.twoFactorEnabled !== undefined) {
+          if (pRes.value.twoFactorEnabled !== undefined && pRes.value.twoFactorEnabled !== null) {
             const is2fa = Boolean(pRes.value.twoFactorEnabled)
             setTwoFaEnabled(is2fa)
-            localStorage.setItem('two_fa_enabled', String(is2fa))
+            if (is2fa) {
+              const effectiveDate = pRes.value.updatedAt || pRes.value.createdAt || new Date().toISOString()
+              setTwoFaDate(effectiveDate)
+            }
+          }
+          if (setUser) {
+            setUser(prev => ({ ...(prev || {}), ...pRes.value }))
           }
         }
         if (sRes.status === 'fulfilled' && Array.isArray(sRes.value)) setSessions(sRes.value)
         if (hRes.status === 'fulfilled' && Array.isArray(hRes.value)) setLoginHistory(hRes.value)
-        if (iRes.status === 'fulfilled' && Array.isArray(iRes.value)) setIdentities(iRes.value)
+        if (iRes.status === 'fulfilled' && Array.isArray(iRes.value)) {
+          setIdentities(iRes.value)
+        }
         if (aRes.status === 'fulfilled' && Array.isArray(aRes.value)) setActivities(aRes.value)
       } catch (e) {
         console.error('Failed to load security page data', e)
@@ -305,7 +323,6 @@ export default function SecurityPage() {
       await meApi.changePassword(form)
       const nowIso = new Date().toISOString()
       setPasswordLastChanged(nowIso)
-      localStorage.setItem('pwd_last_changed', nowIso)
       setNotification({
         type: 'success',
         message: tr('security.changed') || 'Password changed successfully'
@@ -364,7 +381,6 @@ export default function SecurityPage() {
       })
       const nowIso = new Date().toISOString()
       setPasswordLastChanged(nowIso)
-      localStorage.setItem('pwd_last_changed', nowIso)
       setNotification({
         type: 'success',
         message: tr('security.resetSuccess') || 'Password reset successfully'
@@ -388,10 +404,10 @@ export default function SecurityPage() {
   }
 
   useEffect(() => {
-    if (currentUser?.createdAt && !localStorage.getItem('two_fa_date')) {
+    if (currentUser?.createdAt && !twoFaDate) {
       setTwoFaDate(currentUser.createdAt)
     }
-  }, [currentUser?.createdAt])
+  }, [currentUser?.createdAt, twoFaDate])
 
   function handleGetNewCodes() {
     const newCodes = Array.from({ length: 10 }, () => {
@@ -400,7 +416,6 @@ export default function SecurityPage() {
       return `${p1}-${p2}`
     })
     setRecoveryCodes(newCodes)
-    localStorage.setItem('two_fa_recovery_codes', JSON.stringify(newCodes))
     setCodesModalOpen(true)
     setNotification({
       type: 'success',
@@ -422,7 +437,7 @@ export default function SecurityPage() {
     } catch (err) {
       setNotification({
         type: 'error',
-        message: err.message || (lang === 'km' ? 'បរាជ័យក្នុងការស្នើសុំផ្អាកគណនី' : 'Failed to request account deactivation')
+        message: err.message || (lang === 'km' ? 'បរាជ័យក្នុងការស្នើសុំផ្អាកគណនី' : 'Failed to Disable Account')
       })
     } finally {
       setDeactivateLoading(false)
@@ -442,11 +457,9 @@ export default function SecurityPage() {
     try {
       await meApi.updateTwoFactor(next)
       setTwoFaEnabled(next)
-      localStorage.setItem('two_fa_enabled', String(next))
       if (next) {
         const nowIso = new Date().toISOString()
         setTwoFaDate(nowIso)
-        localStorage.setItem('two_fa_date', nowIso)
         setNotification({
           type: 'success',
           message: tr('security.twoFaEnabledSuccess') || (lang === 'km' ? 'ការផ្ទៀងផ្ទាត់ 2 ជំហានត្រូវបានបើកដោយជោគជ័យ' : '2-step verification turned on successfully')
@@ -457,6 +470,10 @@ export default function SecurityPage() {
           message: tr('security.twoFaDisabledSuccess') || (lang === 'km' ? 'ការផ្ទៀងផ្ទាត់ 2 ជំហានត្រូវបានបិទ' : '2-step verification turned off')
         })
       }
+      if (setUser) {
+        setUser(prev => ({ ...(prev || {}), twoFactorEnabled: next }))
+      }
+      setProfile(prev => ({ ...(prev || {}), twoFactorEnabled: next }))
     } catch (err) {
       console.error('Failed to update 2FA status', err)
       setNotification({
@@ -470,7 +487,8 @@ export default function SecurityPage() {
     if (!twoFaEnabled) {
       return tr('security.notEnabled') || (lang === 'km' ? 'មិនទាន់បានបើកដំណើរការទេ' : 'Not enabled yet')
     }
-    const d = isoString ? new Date(isoString) : new Date()
+    const targetIso = isoString || twoFaDate || profile?.updatedAt || profile?.createdAt || new Date().toISOString()
+    const d = new Date(targetIso)
     if (isNaN(d.getTime())) {
       return lang === 'km' ? 'បានបើកនៅថ្ងៃនេះ' : 'Turned on today'
     }
@@ -508,11 +526,8 @@ export default function SecurityPage() {
     return lang === 'km' ? `បានផ្លាស់ប្តូរ ${diffDays} ថ្ងៃមុន` : `Changed ${diffDays} days ago.`
   }
 
-  // Real-time security criteria evaluation
-  const [emailVerifiedOverride, setEmailVerifiedOverride] = useState(() => {
-    const saved = localStorage.getItem('email_verified_' + (currentUser?.username || 'user'))
-    return saved !== null ? saved === 'true' : null
-  })
+  // Real-time security criteria evaluation - dynamic from backend
+  const [emailVerifiedOverride, setEmailVerifiedOverride] = useState(null)
   const [verifyingEmail, setVerifyingEmail] = useState(false)
 
   async function handleVerifyEmail() {
@@ -520,12 +535,16 @@ export default function SecurityPage() {
     try {
       await meApi.verifyEmail()
       setEmailVerifiedOverride(true)
-      localStorage.setItem('email_verified_' + (currentUser?.username || 'user'), 'true')
       setNotification({
         type: 'success',
         message: lang === 'km' ? 'អ៊ីមែលត្រូវបានផ្ទៀងផ្ទាត់ដោយជោគជ័យ' : 'Email verified successfully'
       })
-      meApi.get().then(u => { if (u) setProfile(u) }).catch(() => { })
+      meApi.get().then(u => {
+        if (u) {
+          setProfile(u)
+          if (setUser) setUser(prev => ({ ...(prev || {}), ...u }))
+        }
+      }).catch(() => { })
     } catch (err) {
       setNotification({
         type: 'error',
@@ -738,12 +757,11 @@ export default function SecurityPage() {
         {/* Section 1: Security Checkup Card */}
         <div className="rounded-xl border border-border bg-card p-6 shadow-sm">
           <div className="flex items-center gap-4 mb-6">
-            <div className={`relative flex items-center justify-center w-12 h-12 rounded-full border-4 font-bold text-sm transition-colors ${
-              passedCount >= 5
-                ? 'border-emerald-600 text-emerald-600 dark:border-emerald-500 dark:text-emerald-400'
-                : passedCount >= 2
-                  ? 'border-amber-500 text-amber-500 dark:border-amber-400 dark:text-amber-400'
-                  : 'border-rose-500 text-rose-600 dark:border-rose-500 dark:text-rose-400'
+            <div className={`relative flex items-center justify-center w-12 h-12 rounded-full border-4 font-bold text-sm transition-colors ${passedCount >= 5
+              ? 'border-emerald-600 text-emerald-600 dark:border-emerald-500 dark:text-emerald-400'
+              : passedCount >= 2
+                ? 'border-amber-500 text-amber-500 dark:border-amber-400 dark:text-amber-400'
+                : 'border-rose-500 text-rose-600 dark:border-rose-500 dark:text-rose-400'
               }`}>
               {passedCount}/{totalChecks}
             </div>
@@ -1429,237 +1447,224 @@ export default function SecurityPage() {
           </div>
         </div>
 
-        {/* Section 7: Account Deactivation */}
-        <div className="border-t border-border pt-8 grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
-          <div className="md:col-span-4">
-            <h2 className="text-sm font-semibold text-rose-600 dark:text-rose-400">
-              {lang === 'km' ? 'ស្នើសុំផ្អាកគណនី' : 'Account Deactivation'}
-            </h2>
-            <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
-              {lang === 'km'
-                ? 'ផ្អាកការចូលប្រើប្រាស់គណនីរបស់អ្នកជាបណ្ដោះអាសន្ន ឬរហូត។'
-                : 'Temporarily deactivate your account access or request permanent closure.'}
-            </p>
-          </div>
-          <div className="md:col-span-8 flex justify-end items-center">
-            <Link
-              to="/account/deactivate"
-              className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shadow-xs hover:shadow transition-all shrink-0 cursor-pointer"
-            >
-              <UserX size={14} />
-              <span>{lang === 'km' ? 'ស្នើសុំផ្អាកគណនី' : 'Request Account Deactivation'}</span>
-            </Link>
-          </div>
+        {/* Disable Account Action */}
+        <div className="border-t border-border pt-6 flex justify-end items-center">
+          <Link
+            to="/account/deactivate"
+            className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shadow-xs hover:shadow transition-all shrink-0 cursor-pointer"
+          >
+            <span>{lang === 'km' ? 'ស្នើសុំផ្អាកគណនី' : 'Disable Account'}</span>
+          </Link>
         </div>
       </div>
 
-        {/* Dialog for Reset Password with Gmail Code Verification */}
-        <Dialog open={resetModalOpen} onOpenChange={setResetModalOpen}>
-          <DialogContent className="sm:max-w-md">
-            <DialogHeader>
-              <DialogTitle className="text-base font-semibold text-foreground flex items-center gap-2">
-                <Mail className="text-blue-600" size={18} />
-                {tr('security.resetPasswordTitle') || 'Reset Password'}
-              </DialogTitle>
-              <DialogDescription className="text-xs text-muted-foreground">
-                {tr('security.codeSentDesc') || `A 6-digit verification code was sent to ${userEmail}. Please enter the code and your new password.`}
-              </DialogDescription>
-            </DialogHeader>
+      {/* Dialog for Reset Password with Gmail Code Verification */}
+      <Dialog open={resetModalOpen} onOpenChange={setResetModalOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-base font-semibold text-foreground flex items-center gap-2">
+              <Mail className="text-blue-600" size={18} />
+              {tr('security.resetPasswordTitle') || 'Reset Password'}
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
+              {tr('security.codeSentDesc') || `A 6-digit verification code was sent to ${userEmail}. Please enter the code and your new password.`}
+            </DialogDescription>
+          </DialogHeader>
 
-            <div className="p-3 rounded-lg bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/60 dark:border-blue-900/40 flex items-center gap-2.5 text-xs text-blue-800 dark:text-blue-300">
-              <Mail size={16} className="shrink-0 text-blue-600 dark:text-blue-400" />
-              <span>
-                {lang === 'km'
-                  ? `លេខកូដផ្ទៀងផ្ទាត់ត្រូវបានផ្ញើទៅកាន់ ${userEmail}។ សូមពិនិត្យប្រអប់សំបុត្រ Gmail របស់អ្នក។`
-                  : `A verification code was sent to ${userEmail}. Please check your Gmail inbox.`}
-              </span>
-            </div>
+          <div className="p-3 rounded-lg bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/60 dark:border-blue-900/40 flex items-center gap-2.5 text-xs text-blue-800 dark:text-blue-300">
+            <Mail size={16} className="shrink-0 text-blue-600 dark:text-blue-400" />
+            <span>
+              {lang === 'km'
+                ? `លេខកូដផ្ទៀងផ្ទាត់ត្រូវបានផ្ញើទៅកាន់ ${userEmail}។ សូមពិនិត្យប្រអប់សំបុត្រ Gmail របស់អ្នក។`
+                : `A verification code was sent to ${userEmail}. Please check your Gmail inbox.`}
+            </span>
+          </div>
 
-            <form onSubmit={handleResetSubmit} className="space-y-4 pt-1" autoComplete="off">
-              {/* 6-Digit Code Input */}
-              <div>
-                <div className="flex items-center justify-between h-5">
-                  <Label htmlFor="resetCode" className="text-xs font-medium text-foreground">
-                    {tr('security.verificationCode') || 'Verification code (from Gmail)'}
-                  </Label>
-                  <button
-                    type="button"
-                    onClick={handleSendResetEmail}
-                    className="text-[11px] text-blue-600 dark:text-blue-400 hover:text-blue-700 cursor-pointer transition-colors"
-                  >
-                    {tr('security.resendCode') || 'Resend code'}
-                  </button>
-                </div>
-                <div className="mt-1">
-                  <Input
-                    id="resetCode"
-                    name="code"
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={6}
-                    autoComplete="one-time-code"
-                    value={resetForm.code}
-                    onChange={(e) => {
-                      const val = e.target.value.replace(/\D/g, '')
-                      setResetForm(f => ({ ...f, code: val }))
-                      if (resetFieldErrors.code) setResetFieldErrors(f => ({ ...f, code: null }))
-                    }}
-                    className={`text-xs h-9 font-mono tracking-widest ${resetFieldErrors.code ? 'border-rose-500 focus-visible:ring-rose-500' : ''}`}
-                    placeholder="849201"
-                    required
-                    autoFocus
-                  />
-                </div>
-                {resetFieldErrors.code && (
-                  <p className="text-[11px] text-rose-500 font-medium mt-1">{resetFieldErrors.code}</p>
-                )}
-              </div>
-
-              <div>
-                <Label htmlFor="resetNewPassword" className="text-xs font-medium text-foreground flex items-center h-5">
-                  {tr('security.newPwd')}
+          <form onSubmit={handleResetSubmit} className="space-y-4 pt-1" autoComplete="off">
+            {/* 6-Digit Code Input */}
+            <div>
+              <div className="flex items-center justify-between h-5">
+                <Label htmlFor="resetCode" className="text-xs font-medium text-foreground">
+                  {tr('security.verificationCode') || 'Verification code (from Gmail)'}
                 </Label>
-                <div className="relative mt-1">
-                  <Input
-                    id="resetNewPassword"
-                    name="newPassword"
-                    type={showReset.new ? 'text' : 'password'}
-                    autoComplete="new-password"
-                    value={resetForm.newPassword}
-                    onChange={(e) => {
-                      const val = e.target.value
-                      setResetForm(f => ({ ...f, newPassword: val }))
-                      if (resetFieldErrors.newPassword) setResetFieldErrors(f => ({ ...f, newPassword: null }))
-                    }}
-                    className={`pr-10 text-xs h-9 ${resetFieldErrors.newPassword ? 'border-rose-500 focus-visible:ring-rose-500' : ''}`}
-                    placeholder="••••••••"
-                    required
-                  />
-                  <button
-                    type="button"
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
-                    onClick={() => setShowReset(s => ({ ...s, new: !s.new }))}
-                    tabIndex={-1}
-                  >
-                    {showReset.new ? <EyeOff size={14} /> : <Eye size={14} />}
-                  </button>
-                </div>
-                {resetFieldErrors.newPassword ? (
-                  <p className="text-[11px] text-rose-500 font-medium mt-1">{resetFieldErrors.newPassword}</p>
-                ) : (
-                  <p className="text-[11px] text-muted-foreground mt-1">{tr('security.atLeast8Chars') || 'At least 8 characters.'}</p>
-                )}
-              </div>
-
-              <div>
-                <Label htmlFor="resetConfirmPassword" className="text-xs font-medium text-foreground flex items-center h-5">
-                  {tr('security.confirmPwd')}
-                </Label>
-                <div className="relative mt-1">
-                  <Input
-                    id="resetConfirmPassword"
-                    name="confirmPassword"
-                    type={showReset.con ? 'text' : 'password'}
-                    autoComplete="new-password"
-                    value={resetForm.confirmPassword}
-                    onChange={(e) => {
-                      const val = e.target.value
-                      setResetForm(f => ({ ...f, confirmPassword: val }))
-                      if (resetFieldErrors.confirmPassword) setResetFieldErrors(f => ({ ...f, confirmPassword: null }))
-                    }}
-                    className={`pr-10 text-xs h-9 ${resetFieldErrors.confirmPassword ? 'border-rose-500 focus-visible:ring-rose-500' : ''}`}
-                    placeholder="••••••••"
-                    required
-                  />
-                  <button
-                    type="button"
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
-                    onClick={() => setShowReset(s => ({ ...s, con: !s.con }))}
-                    tabIndex={-1}
-                  >
-                    {showReset.con ? <EyeOff size={14} /> : <Eye size={14} />}
-                  </button>
-                </div>
-                {resetFieldErrors.confirmPassword && (
-                  <p className="text-[11px] text-rose-500 font-medium mt-1">{resetFieldErrors.confirmPassword}</p>
-                )}
-              </div>
-
-              <DialogFooter className="pt-2">
-                <Button
+                <button
                   type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setResetModalOpen(false)}
-                  className="text-xs h-9 cursor-pointer"
+                  onClick={handleSendResetEmail}
+                  className="text-[11px] text-blue-600 dark:text-blue-400 hover:text-blue-700 cursor-pointer transition-colors"
                 >
-                  {tr('common.cancel') || 'Cancel'}
-                </Button>
-                <Button
-                  type="submit"
-                  disabled={resetting}
-                  size="sm"
-                  className="px-4 cursor-pointer"
-                >
-                  {resetting ? tr('common.loading') : (tr('security.verifyAndReset') || 'Verify & Reset Password')}
-                </Button>
-              </DialogFooter>
-            </form>
-          </DialogContent>
-        </Dialog>
-
-        {/* Dialog for Backup Recovery Codes */}
-        <Dialog open={codesModalOpen} onOpenChange={setCodesModalOpen}>
-          <DialogContent className="sm:max-w-md">
-            <DialogHeader>
-              <DialogTitle className="text-base font-semibold text-foreground flex items-center gap-2">
-                <KeyIcon className="text-blue-600" size={18} />
-                {tr('security.backupCodesTitle') || 'Backup Recovery Codes'}
-              </DialogTitle>
-              <DialogDescription className="text-xs text-muted-foreground">
-                {tr('security.backupCodesDesc') || 'Keep these recovery codes in a safe place. Each code can only be used once.'}
-              </DialogDescription>
-            </DialogHeader>
-
-            <div className="grid grid-cols-2 gap-2 p-3 bg-muted/40 rounded-xl border font-mono text-xs text-center font-medium my-2">
-              {recoveryCodes.map((c, i) => (
-                <div key={i} className="py-2 px-3 bg-card rounded-lg border text-foreground select-all tracking-wider font-semibold">
-                  {c}
-                </div>
-              ))}
+                  {tr('security.resendCode') || 'Resend code'}
+                </button>
+              </div>
+              <div className="mt-1">
+                <Input
+                  id="resetCode"
+                  name="code"
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  autoComplete="one-time-code"
+                  value={resetForm.code}
+                  onChange={(e) => {
+                    const val = e.target.value.replace(/\D/g, '')
+                    setResetForm(f => ({ ...f, code: val }))
+                    if (resetFieldErrors.code) setResetFieldErrors(f => ({ ...f, code: null }))
+                  }}
+                  className={`text-xs h-9 font-mono tracking-widest ${resetFieldErrors.code ? 'border-rose-500 focus-visible:ring-rose-500' : ''}`}
+                  placeholder="849201"
+                  required
+                  autoFocus
+                />
+              </div>
+              {resetFieldErrors.code && (
+                <p className="text-[11px] text-rose-500 font-medium mt-1">{resetFieldErrors.code}</p>
+              )}
             </div>
 
-            <DialogFooter className="gap-2 sm:gap-0 pt-2">
+            <div>
+              <Label htmlFor="resetNewPassword" className="text-xs font-medium text-foreground flex items-center h-5">
+                {tr('security.newPwd')}
+              </Label>
+              <div className="relative mt-1">
+                <Input
+                  id="resetNewPassword"
+                  name="newPassword"
+                  type={showReset.new ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  value={resetForm.newPassword}
+                  onChange={(e) => {
+                    const val = e.target.value
+                    setResetForm(f => ({ ...f, newPassword: val }))
+                    if (resetFieldErrors.newPassword) setResetFieldErrors(f => ({ ...f, newPassword: null }))
+                  }}
+                  className={`pr-10 text-xs h-9 ${resetFieldErrors.newPassword ? 'border-rose-500 focus-visible:ring-rose-500' : ''}`}
+                  placeholder="••••••••"
+                  required
+                />
+                <button
+                  type="button"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                  onClick={() => setShowReset(s => ({ ...s, new: !s.new }))}
+                  tabIndex={-1}
+                >
+                  {showReset.new ? <EyeOff size={14} /> : <Eye size={14} />}
+                </button>
+              </div>
+              {resetFieldErrors.newPassword ? (
+                <p className="text-[11px] text-rose-500 font-medium mt-1">{resetFieldErrors.newPassword}</p>
+              ) : (
+                <p className="text-[11px] text-muted-foreground mt-1">{tr('security.atLeast8Chars') || 'At least 8 characters.'}</p>
+              )}
+            </div>
+
+            <div>
+              <Label htmlFor="resetConfirmPassword" className="text-xs font-medium text-foreground flex items-center h-5">
+                {tr('security.confirmPwd')}
+              </Label>
+              <div className="relative mt-1">
+                <Input
+                  id="resetConfirmPassword"
+                  name="confirmPassword"
+                  type={showReset.con ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  value={resetForm.confirmPassword}
+                  onChange={(e) => {
+                    const val = e.target.value
+                    setResetForm(f => ({ ...f, confirmPassword: val }))
+                    if (resetFieldErrors.confirmPassword) setResetFieldErrors(f => ({ ...f, confirmPassword: null }))
+                  }}
+                  className={`pr-10 text-xs h-9 ${resetFieldErrors.confirmPassword ? 'border-rose-500 focus-visible:ring-rose-500' : ''}`}
+                  placeholder="••••••••"
+                  required
+                />
+                <button
+                  type="button"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                  onClick={() => setShowReset(s => ({ ...s, con: !s.con }))}
+                  tabIndex={-1}
+                >
+                  {showReset.con ? <EyeOff size={14} /> : <Eye size={14} />}
+                </button>
+              </div>
+              {resetFieldErrors.confirmPassword && (
+                <p className="text-[11px] text-rose-500 font-medium mt-1">{resetFieldErrors.confirmPassword}</p>
+              )}
+            </div>
+
+            <DialogFooter className="pt-2">
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={handleCopyCodes}
-                className="text-xs flex items-center gap-1.5 h-9 cursor-pointer"
+                onClick={() => setResetModalOpen(false)}
+                className="text-xs h-9 cursor-pointer"
               >
-                {copiedCodes ? (
-                  <>
-                    <CheckCircle2 size={14} className="text-emerald-600" />
-                    {tr('security.copied') || 'Copied!'}
-                  </>
-                ) : (
-                  <>
-                    <KeyIcon size={14} />
-                    {tr('security.copyCodes') || 'Copy Codes'}
-                  </>
-                )}
+                {tr('common.cancel') || 'Cancel'}
               </Button>
               <Button
-                type="button"
+                type="submit"
+                disabled={resetting}
                 size="sm"
-                onClick={() => setCodesModalOpen(false)}
-                className="cursor-pointer"
+                className="px-4 cursor-pointer"
               >
-                {tr('security.close') || 'Close'}
+                {resetting ? tr('common.loading') : (tr('security.verifyAndReset') || 'Verify & Reset Password')}
               </Button>
             </DialogFooter>
-          </DialogContent>
-        </Dialog>
-      </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog for Backup Recovery Codes */}
+      <Dialog open={codesModalOpen} onOpenChange={setCodesModalOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-base font-semibold text-foreground flex items-center gap-2">
+              <KeyIcon className="text-blue-600" size={18} />
+              {tr('security.backupCodesTitle') || 'Backup Recovery Codes'}
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
+              {tr('security.backupCodesDesc') || 'Keep these recovery codes in a safe place. Each code can only be used once.'}
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="grid grid-cols-2 gap-2 p-3 bg-muted/40 rounded-xl border font-mono text-xs text-center font-medium my-2">
+            {recoveryCodes.map((c, i) => (
+              <div key={i} className="py-2 px-3 bg-card rounded-lg border text-foreground select-all tracking-wider font-semibold">
+                {c}
+              </div>
+            ))}
+          </div>
+
+          <DialogFooter className="gap-2 sm:gap-0 pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleCopyCodes}
+              className="text-xs flex items-center gap-1.5 h-9 cursor-pointer"
+            >
+              {copiedCodes ? (
+                <>
+                  <CheckCircle2 size={14} className="text-emerald-600" />
+                  {tr('security.copied') || 'Copied!'}
+                </>
+              ) : (
+                <>
+                  <KeyIcon size={14} />
+                  {tr('security.copyCodes') || 'Copy Codes'}
+                </>
+              )}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => setCodesModalOpen(false)}
+              className="cursor-pointer"
+            >
+              {tr('security.close') || 'Close'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
   )
 }

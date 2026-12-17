@@ -49,11 +49,8 @@ export function isValidPictureUrl(url) {
   if (!url || typeof url !== 'string') return false
   const trimmed = url.trim()
   if (!trimmed || trimmed === 'null' || trimmed === 'undefined' || trimmed === 'test' || trimmed === 'test123') return false
-  if (trimmed.startsWith('data:image/')) {
-    const commaIndex = trimmed.indexOf(',')
-    if (commaIndex === -1) return false
-    const base64Data = trimmed.slice(commaIndex + 1)
-    return base64Data.length > 60 && !base64Data.startsWith('test')
+  if (trimmed.startsWith('data:image/') || trimmed.startsWith('blob:')) {
+    return true
   }
   if (trimmed.startsWith('http://') || trimmed.startsWith('https://') || trimmed.startsWith('/')) {
     return trimmed.length > 5 && !trimmed.endsWith('test123')
@@ -63,7 +60,7 @@ export function isValidPictureUrl(url) {
 
 /**
  * Universal UserAvatar component:
- * If no image or if the image fails to load, gracefully shows the main name initials.
+ * Directly renders the image when valid, and gracefully shows the main name initials on error or when absent.
  * Avoids any broken image icon in browser.
  */
 export function UserAvatar({
@@ -74,15 +71,14 @@ export function UserAvatar({
   textClassName = 'font-bold text-lg',
   alt = ''
 }) {
-  const pictureUrl = src !== undefined ? src : user?.pictureUrl
+  const pictureUrl = (src !== undefined && src !== null && src !== '')
+    ? src
+    : (user?.pictureUrl || user?.avatar || user?.imageUrl || user?.picture || user?.profileImage || '')
   const initials = getMainNameInitials(user, name)
   const isValid = isValidPictureUrl(pictureUrl)
-
-  const [isLoaded, setIsLoaded] = useState(false)
   const [hasError, setHasError] = useState(false)
 
   useEffect(() => {
-    setIsLoaded(false)
     setHasError(false)
   }, [pictureUrl])
 
@@ -95,19 +91,14 @@ export function UserAvatar({
         className
       )}
     >
-      {showImg && (
+      {showImg ? (
         <img
           src={pictureUrl}
-          alt={alt}
-          onLoad={() => setIsLoaded(true)}
+          alt={alt || initials}
           onError={() => setHasError(true)}
-          className={cn(
-            'h-full w-full object-cover transition-opacity duration-200',
-            isLoaded ? 'opacity-100' : 'opacity-0 absolute inset-0 pointer-events-none'
-          )}
+          className="h-full w-full object-cover"
         />
-      )}
-      {(!showImg || !isLoaded) && (
+      ) : (
         <span className={cn('font-bold tracking-tight text-blue-700 dark:text-blue-300', textClassName)}>
           {initials}
         </span>

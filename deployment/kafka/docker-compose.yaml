@@ -1,18 +1,59 @@
 services:
+  flow2-tls-init:
+    image: alpine:3.21
+    environment:
+      FLOW2_TLS_PASSWORD: ${FLOW2_TLS_PASSWORD:?set FLOW2_TLS_PASSWORD in deployment/kafka/.flow2-tunnel.env}
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        apk add --no-cache openssl
+        if [ ! -s /tls/kafka.p12 ]; then
+          openssl req -x509 -newkey rsa:3072 -sha256 -nodes -days 30 \
+            -keyout /tls/server.key \
+            -out /tls/server.crt \
+            -subj "/CN=*.run.pinggy-free.link" \
+            -addext "subjectAltName=DNS:*.run.pinggy-free.link,DNS:*.a.pinggy.io"
+          openssl pkcs12 -export \
+            -in /tls/server.crt \
+            -inkey /tls/server.key \
+            -out /tls/kafka.p12 \
+            -name kafka-flow2 \
+            -passout env:FLOW2_TLS_PASSWORD
+          chmod 644 /tls/kafka.p12 /tls/server.crt
+          chmod 600 /tls/server.key
+        fi
+    volumes:
+      - ./.flow2-tls:/tls
+    networks:
+      - ite-net
+    restart: "no"
+
   istad-kafka-1:
     image: confluentinc/cp-kafka:latest
     container_name: istad-kafka-1
     ports:
       - "29092:9092"
+      - "39092:9097"
+    depends_on:
+      flow2-tls-init:
+        condition: service_completed_successfully
     environment:
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: 'broker,controller'
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: 'PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT,EXTERNAL:PLAINTEXT'
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: 'PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT,EXTERNAL:PLAINTEXT,TUNNEL:SASL_SSL'
       KAFKA_CONTROLLER_QUORUM_VOTERS: '1@istad-kafka-1:9091,2@istad-kafka-2:9091,3@istad-kafka-3:9091'
-      KAFKA_LISTENERS: 'PLAINTEXT://:9090,CONTROLLER://istad-kafka-1:9091,EXTERNAL://:9092'
-      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://istad-kafka-1:9090,EXTERNAL://localhost:29092
+      KAFKA_LISTENERS: 'PLAINTEXT://:9090,CONTROLLER://istad-kafka-1:9091,EXTERNAL://:9092,TUNNEL://:9097'
+      KAFKA_ADVERTISED_LISTENERS: 'PLAINTEXT://istad-kafka-1:9090,EXTERNAL://localhost:29092,TUNNEL://${FLOW2_TUNNEL_HOST:?set FLOW2_TUNNEL_HOST in deployment/kafka/.flow2-tunnel.env}'
       KAFKA_INTER_BROKER_LISTENER_NAME: 'PLAINTEXT'
       KAFKA_CONTROLLER_LISTENER_NAMES: 'CONTROLLER'
+      KAFKA_LISTENER_NAME_TUNNEL_SASL_ENABLED_MECHANISMS: PLAIN
+      KAFKA_LISTENER_NAME_TUNNEL_PLAIN_SASL_JAAS_CONFIG: 'org.apache.kafka.common.security.plain.PlainLoginModule required user_databricks_flow2="${FLOW2_KAFKA_PASSWORD:?set FLOW2_KAFKA_PASSWORD in deployment/kafka/.flow2-tunnel.env}";'
+      KAFKA_LISTENER_NAME_TUNNEL_SSL_KEYSTORE_LOCATION: /etc/kafka/flow2-tls/kafka.p12
+      KAFKA_LISTENER_NAME_TUNNEL_SSL_KEYSTORE_TYPE: PKCS12
+      KAFKA_LISTENER_NAME_TUNNEL_SSL_KEYSTORE_PASSWORD: ${FLOW2_TLS_PASSWORD:?set FLOW2_TLS_PASSWORD in deployment/kafka/.flow2-tunnel.env}
+      KAFKA_LISTENER_NAME_TUNNEL_SSL_KEY_PASSWORD: ${FLOW2_TLS_PASSWORD:?set FLOW2_TLS_PASSWORD in deployment/kafka/.flow2-tunnel.env}
+      KAFKA_LISTENER_NAME_TUNNEL_SSL_CLIENT_AUTH: none
       CLUSTER_ID: '4L6g3nShT-eMCtK--X86sw'
       # Replicates consumer offset tracking across all 3 brokers.
       # If 1 or 2 brokers crash,
@@ -31,6 +72,7 @@ services:
       KAFKA_LOG_DIRS: '/var/lib/kafka/data'
     volumes:
       - istad-kafka-1-vol:/var/lib/kafka/data
+      - ./.flow2-tls:/etc/kafka/flow2-tls:ro
     networks:
       - ite-net
 

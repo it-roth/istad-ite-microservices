@@ -54,11 +54,13 @@ public class SendTwoFactorOtpUseCase {
         String recipientEmail = (email != null && !email.isBlank()) ? email : (username + "@istad.edu.kh");
         log.info("Dispatching 2FA OTP [{}] to email [{}] for user [{}]", code, recipientEmail, username);
 
-        try {
-            emailSenderPort.sendVerificationOtp(recipientEmail, code, "Two-Factor Authentication");
-        } catch (Exception ex) {
-            log.error("Failed to send 2FA OTP email to {}: {}", recipientEmail, ex.getMessage(), ex);
-        }
+        java.util.concurrent.CompletableFuture.runAsync(() -> {
+            try {
+                emailSenderPort.sendVerificationOtp(recipientEmail, code, "Two-Factor Authentication");
+            } catch (Exception ex) {
+                log.error("Failed to send 2FA OTP email to {}: {}", recipientEmail, ex.getMessage());
+            }
+        });
 
         return code;
     }
