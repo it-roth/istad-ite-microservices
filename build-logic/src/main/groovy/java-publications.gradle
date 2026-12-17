@@ -1,0 +1,43 @@
+plugins {
+    id 'maven-publish'
+}
+
+publishing {
+    repositories {
+        maven {
+            name = "nexus"
+            url = uri("http://localhost:18081/repository/maven-releases/")
+            allowInsecureProtocol = true
+            credentials {
+                username = project.findProperty("nexus.user") ?: System.getenv("NEXUS_USERNAME")
+                password = project.findProperty("nexus.key") ?: System.getenv("NEXUS_TOKEN")
+            }
+        }
+        maven {
+            name = "GitHubPackages"
+            url = uri("https://maven.pkg.github.com/it-roth/istad-ite-microservices")
+            credentials {
+                username = project.findProperty("gpr.user") ?: System.getenv("GITHUB_ACTOR")
+                password = project.findProperty("gpr.key") ?: System.getenv("GITHUB_TOKEN")
+            }
+        }
+    }
+    publications {
+        nexus(MavenPublication) {
+            plugins.withId("java") {
+                from components.java
+            }
+            plugins.withId("java-platform") {
+                from components.javaPlatform
+            }
+        }
+        gpr(MavenPublication) {
+            plugins.withId("java") {
+                from components.java
+            }
+            plugins.withId("java-platform") {
+                from components.javaPlatform
+            }
+        }
+    }
+}

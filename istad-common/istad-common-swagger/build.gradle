@@ -1,7 +1,11 @@
 plugins {
-    id "spring-boot-common-conventions"
+    id 'spring-common-conventions'
+    id 'java-publications'
 }
+
+version = '1.0.5'
 
 dependencies {
     implementation libs.springdoc.openapi.starter.webmvc.ui
+
 }
