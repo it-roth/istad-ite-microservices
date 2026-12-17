@@ -41,9 +41,10 @@ bin/
 
 ### Mac OS ###
 .DS_Store
+.DS_Store.env
+.env
 
 ### Environment Secrets ###
-.env
 *.env.local
 deployment/kafka/.flow2-tunnel.env
 deployment/kafka/.flow2-tls/

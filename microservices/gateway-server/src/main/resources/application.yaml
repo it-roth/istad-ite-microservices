@@ -24,17 +24,18 @@ spring:
               enabled: true
               lower-case-service-id: true
           routes:
-#            - id: business-service-api
-#              uri: lb://business-service
-#              predicates:
-#                - Path=/api/**
-#            - id: my-order-service
-#              uri: lb://order-service
-#              predicates:
-#                - Path=/**
-#              filters:
-#                - RewritePath=/my-orders/?(?<segment>.*), /$\{segment}
-#                #- SaveSession
+            - id: business-service-demo
+              uri: lb://business-service
+              predicates:
+                - Path=/api/demo
+
+            - id: my-order-service
+              uri: lb://order-service
+              predicates:
+                - Path=/my-orders/**
+              filters:
+                - RewritePath=/my-orders/?(?<segment>.*), /$\{segment}
+                #- SaveSession
             - id: json-placeholder
               uri: https://jsonplaceholder.typicode.com
               predicates:
